@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>福爾摩沙國際機場 3D</title>
+<meta name="description" content="可互動的 3D 國際機場營運模擬：飛機起降、塔台無線電、安檢、行李轉盤、貨運、捷運，搭配 Azure 神經語音廣播與語音導覽。">
+<meta name="theme-color" content="#0e1318">
+<meta name="color-scheme" content="dark">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="機場 3D">
+<meta property="og:title" content="福爾摩沙國際機場 3D 互動場景">
+<meta property="og:description" content="走進一座會運轉的國際機場：上百個可點擊的 3D 物件、任務、語音導覽。">
+<meta property="og:image" content="icons/icon-512.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="3D 國際機場場景"></canvas>
+<header id="top" class="glass">
+ <div class="brand"><b>福爾摩沙國際機場</b><span>3D 營運模擬 · 跑道 09/27</span></div>
+ <div id="ticker"><span id="tickText">歡迎蒞臨福爾摩沙國際機場。點擊人物、飛機、車輛與設備即可互動。</span></div>
+ <button id="spk" title="正在播放語音，點一下停止" aria-label="停止語音"><i></i><i></i><i></i><i></i></button>
+ <span id="net" role="status">離線</span>
+ <div id="clock">--:--:--</div>
+</header>
+
+<aside id="dash" class="glass">
+ <div class="hd"><b>營運儀表板</b><button class="mini" id="dashMin" aria-expanded="true">收合</button></div>
+ <div class="tabs" role="tablist">
+  <button class="on" data-t="radar">雷達</button><button data-t="flights">航班</button><button data-t="wx">氣象</button><button data-t="ops">營運</button><button data-t="ctl">操控</button><button data-t="mis">任務</button><button data-t="fun">樂園</button>
+ </div>
+ <div class="pane on" id="p-radar"><canvas id="radar" width="440" height="440"></canvas><dl class="kv" id="radarKv"></dl><div class="atc"><div class="atch"><b>塔台無線電 ATC</b><button class="mini" id="atcSpk">英語播報：關</button></div><ol id="atcLog"></ol></div></div>
+ <div class="pane" id="p-flights"><table><thead><tr><th>航班</th><th>目的地</th><th>時間</th><th>門</th><th>狀態</th></tr></thead><tbody id="ftb"></tbody></table></div>
+ <div class="pane" id="p-wx"><div class="trow"><label for="tod">模擬時間 <b id="todV">13:00</b></label><input type="range" id="tod" min="0" max="23.75" step="0.25" value="13"><button class="mini" id="todAuto">時光快轉</button></div><canvas id="wx" width="440" height="440"></canvas><dl class="kv" id="wxKv"></dl></div>
+ <div class="pane" id="p-ops"><div class="big" id="opsBig"></div><div id="opsBars"></div></div>
+ <div class="pane" id="p-ctl"><div class="ctl" id="ctl"></div></div>
+ <div class="pane" id="p-fun"><div id="funBox"></div></div>
+ <div class="pane" id="p-mis"><p class="mis-intro">選擇出境或入境任務，依序點擊場景中的設施完成流程。黃色箭頭會指引下一站。</p><ol id="misList"></ol><div class="mbtns"><button class="mini wide" id="misBtn">出境任務</button><button class="mini wide" id="misBtn2">入境任務</button></div></div>
+</aside>
+
+<div id="card" class="glass" hidden><button class="x" id="cardX" aria-label="關閉">×</button><div id="cardBody"></div></div>
+<div id="bubble"></div>
+<div id="scope"></div><div id="flash"></div>
+<div id="toast" class="glass" role="status" aria-live="polite"></div>
+<div id="caption" class="glass" aria-live="polite"><div id="capText"></div><div class="ctl2"><button class="mini" id="capPrev">上一站</button><button class="mini" id="capPause">暫停</button><button class="mini" id="capNext">下一站</button><button class="mini" id="capStop">結束導覽</button></div></div>
+
+<div id="driveHud" class="glass" hidden>
+ <div class="dh"><span>⏱ <b id="dvTime">0.0</b> 秒</span><span>圓環 <b id="dvCp">0/7</b></span><span><b id="dvSpd">0</b> km/h</span><span>最佳 <b id="dvBest">--</b></span></div>
+ <div class="dk">鍵盤 W A S D／方向鍵駕駛，空白鍵煞車；手機用左下搖桿</div>
+ <div class="row"><button class="mini" id="dvReset">重新開始</button><button class="mini" id="dvExit">結束駕駛</button></div>
+</div>
+<div id="flyHud" class="glass" hidden>
+ <div class="dh"><span>⏱ <b id="flTime">0.0</b> 秒</span><span>光環 <b id="flCp">0/8</b></span><span><b id="flSpd">0</b> kt</span><span><b id="flAlt">0</b> ft</span><span>最佳 <b id="flBest">--</b></span></div>
+ <div class="dk">W／↑ 拉起・S／↓ 俯衝・A D／← → 轉彎；手機搖桿往上＝爬升。穿過 8 個光環後降落在跑道</div>
+ <div class="row"><button class="mini" id="flReset">重新開始</button><button class="mini" id="flExit">結束飛行</button></div>
+</div>
+<div id="joy" hidden aria-label="駕駛搖桿"><div id="joyK"></div></div>
+
+<dialog id="xrayDlg" class="glass" aria-labelledby="xrTitle">
+ <div class="dlg">
+  <h2 id="xrTitle">安檢 X 光判讀挑戰</h2>
+  <p class="note">點出行李中<b style="color:var(--bad)">不能帶上飛機</b>的物品，再按「放行下一件」。橘色＝有機物、藍色＝金屬、綠色＝混合物。</p>
+  <canvas id="xrC" width="640" height="380"></canvas>
+  <div id="xrMsg" role="status">第 1 / 3 件行李　得分 0</div>
+  <div class="row"><button type="button" class="mini" id="xrClose">離開</button><button type="button" class="mini pri" id="xrNext">放行下一件</button></div>
+ </div>
+</dialog>
+
+<nav id="bar" class="glass" aria-label="鏡頭與控制">
+ <button data-v="all" class="on">全景</button>
+ <button data-v="term">航廈內部</button>
+ <button data-v="gate">登機門</button>
+ <button data-v="rwy">跑道</button>
+ <button data-v="twr">塔台</button>
+ <button data-v="remote">遠端機位</button>
+ <button data-v="land">陸側車道</button>
+ <button data-v="park">觀景公園</button>
+ <button data-v="hotel">機場旅館</button>
+ <button data-v="taxi">計程車站</button>
+ <button data-v="south">油庫雷達</button>
+ <button data-v="ils">ILS 天線</button>
+ <button data-v="wind">風力發電</button>
+ <button data-v="drill">消防演練</button>
+ <button data-v="mrt">捷運站</button>
+ <button data-v="food" class="accent">美食區</button>
+ <button data-v="games" class="accent">遊戲區</button>
+ <button data-v="museum" class="accent">科學館</button>
+ <button data-v="site">建設工地</button>
+ <button data-v="cargo">貨運區</button>
+ <button data-v="arr">入境大廳</button>
+ <button data-v="follow">跟隨飛機</button>
+ <button data-v="pov">旅客視角</button>
+ <span class="sep"></span>
+ <button id="bTour" class="accent">語音導覽</button>
+ <button id="bVoice" class="accent">語音設定</button>
+ <button id="bShow" class="accent">飛行表演</button>
+ <button id="bDrive" class="accent">駕駛體驗</button>
+ <button id="bFly" class="accent">飛行體驗</button>
+ <button id="bHunt" class="accent">⭐ 尋寶</button>
+ <button id="bXray" class="accent">安檢挑戰</button>
+ <button id="bFw" class="accent">煙火秀</button>
+ <button id="bPhoto">📷 拍照</button>
+ <button id="bWx">天氣：晴</button>
+ <button id="bRoof">屋頂：顯示</button>
+ <button id="bNight">切換夜晚</button>
+ <button id="bMis">旅客任務</button>
+ <button id="bRain">下雨</button>
+ <button id="bAnn">機場廣播</button>
+ <button id="bSnd">音效：開</button>
+ <button id="bQual">畫質：自動</button>
+ <button id="bFull">全螢幕</button>
+ <button id="bInstall" hidden>安裝 App</button>
+</nav>
+
+<dialog id="voiceDlg" class="glass" aria-labelledby="vTitle">
+ <form class="dlg" method="dialog" id="vForm">
+  <h2 id="vTitle">語音設定</h2>
+  <p class="note">機場廣播、語音導覽、角色對話與服務台回答都會用這裡選的語音朗讀。</p>
+
+  <div class="f"><label>語音來源</label>
+   <div class="seg">
+    <label><input type="radio" name="prov" value="azure"> Azure 神經語音</label>
+    <label><input type="radio" name="prov" value="browser"> 瀏覽器內建</label>
+    <label><input type="radio" name="prov" value="off"> 關閉語音</label>
+   </div>
+  </div>
+
+  <div class="f"><label>主要語音</label>
+   <div class="vcards">
+    <label><input type="radio" name="voice" value="female"><b>曉臻・女聲</b><small>zh-TW-HsiaoChenNeural</small></label>
+    <label><input type="radio" name="voice" value="male"><b>雲哲・男聲</b><small>zh-TW-YunJheNeural</small></label>
+   </div>
+  </div>
+
+  <div id="azFields">
+   <div class="f"><label for="vKey">Azure 語音服務金鑰（Key 1 或 Key 2）</label><input type="password" id="vKey" autocomplete="off" spellcheck="false" placeholder="貼上 Speech 資源的金鑰"></div>
+   <div class="f"><label for="vRegion">位置／區域（Location / Region）</label><input type="text" id="vRegion" list="regions" autocomplete="off" spellcheck="false" placeholder="例如 eastasia">
+    <datalist id="regions"><option value="eastasia"><option value="southeastasia"><option value="japaneast"><option value="japanwest"><option value="koreacentral"><option value="eastus"><option value="eastus2"><option value="westus"><option value="westus2"><option value="westus3"><option value="centralus"><option value="westeurope"><option value="northeurope"><option value="uksouth"><option value="australiaeast"><option value="centralindia"><option value="canadacentral"></datalist></div>
+   <details><summary style="cursor:pointer;color:var(--dim);font-size:13px">進階：改用自架代理伺服器（金鑰不放在瀏覽器）</summary>
+    <div class="f"><label for="vEndpoint">代理網址（接收 SSML、回傳 MP3）</label><input type="text" id="vEndpoint" autocomplete="off" spellcheck="false" placeholder="https://your-worker.example.workers.dev/tts"></div>
+   </details>
+   <label class="chk"><input type="checkbox" id="vRemember"> 在這台裝置記住金鑰（不勾選則關閉分頁後清除）</label>
+   <div class="warn">金鑰只會存在你這台裝置的瀏覽器中，不會被寫入程式碼或上傳到 GitHub。公開展示時建議使用「自架代理」。</div>
+  </div>
+
+  <div class="f"><label for="vRate">語速</label><div class="rate"><input type="range" id="vRate" min="-30" max="30" step="5"><b id="vRateV">0%</b></div></div>
+  <label class="chk"><input type="checkbox" id="vNpc"> 角色對話也用語音唸出（男女聲交替）</label>
+  <label class="chk"><input type="checkbox" id="vGuide"> 任務步驟與導覽語音提示</label>
+
+  <div id="vStat" role="status"></div>
+  <div class="row">
+   <button type="button" class="mini" id="vTestF">試聽女聲</button>
+   <button type="button" class="mini" id="vTestM">試聽男聲</button>
+  </div>
+  <div class="row">
+   <button type="button" class="mini" id="vForget">清除金鑰</button>
+   <button type="button" class="mini" id="vCancel">取消</button>
+   <button type="submit" class="mini pri" id="vSave">儲存</button>
+  </div>
+ </form>
+</dialog>
+
+<div id="start">
+ <div class="box glass">
+  <h1>走進一座<em>會運轉</em>的國際機場</h1>
+  <p>飛機起降、行李轉盤、安檢輸送帶、地勤車輛、除冰車、巡檢無人機、特技飛行表演、天空廣場、航空科學館與建設工地，還有上百個細節，都在即時運作。</p>
+  <div class="how">
+   <div><b>電腦</b>左鍵拖曳旋轉、右鍵平移、滾輪縮放；點擊物件互動。</div>
+   <div><b>手機</b>單指旋轉、雙指縮放與平移；輕點物件互動。</div>
+  </div>
+  <button id="go">進入機場（開啟音效）</button><button id="goMute">靜音進入</button>
+  <div class="vrow"><span id="vNow">語音：瀏覽器內建</span><button id="goVoice">語音設定</button></div>
+  <div id="load">載入 3D 引擎中…</div>
+ </div>
+</div>
+
+<script src="js/lib/three.min.js"></script>
+<script src="js/lib/OrbitControls.js"></script>
+<script src="js/lib/Tone.min.js"></script>
+<script src="js/tts.js"></script>
+<script src="js/app.js"></script>
+<script src="js/pwa.js"></script>
+</body>
+</html>

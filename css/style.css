@@ -1,0 +1,251 @@
+/* VOICE: 活潑、資訊豐富的機場營運模擬，像走進塔台的值班桌
+   IDEA: 機場航班資訊看板（FIDS）＋塔台雷達，疊在一座會動的 3D 機場上
+   PICTURE: 全螢幕 3D 場景：跑道、航廈、塔台、飛機、地勤車與旅客
+   COLOUR and TYPE: 炭黑玻璃面板、看板黃 #ffd24a、準時綠 #3ddc84、延誤珊瑚 #ff6f59；Noto Sans TC
+   LAYOUT: 頂部標題列＋廣播跑馬燈；右側儀表板；左下資訊卡；底部鏡頭與控制按鈕 */
+:root{--panel:rgba(14,19,24,.84);--line:rgba(255,255,255,.12);--ink:#f4f6f8;--dim:#a9b4bf;--fids:#ffd24a;--ok:#3ddc84;--bad:#ff6f59;--cyan:#5fd3ff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1520;color:var(--ink);font:15px/1.5 "Noto Sans TC","Microsoft JhengHei","PingFang TC","Heiti TC",system-ui,sans-serif}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+.glass{background:var(--panel);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+#top{position:fixed;top:10px;left:10px;right:10px;display:flex;gap:10px;align-items:center;padding:8px 14px;pointer-events:none}
+#top .brand{display:flex;flex-direction:column;line-height:1.15;flex:none}
+#top .brand b{font-size:18px;font-weight:900;letter-spacing:.02em}
+#top .brand span{font-size:12px;color:var(--dim)}
+#ticker{flex:1;overflow:hidden;white-space:nowrap;color:var(--fids);font-size:14px;mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}
+#ticker span{display:inline-block;padding-left:100%;animation:tick 26s linear infinite}
+@keyframes tick{to{transform:translateX(-100%)}}
+#clock{flex:none;font-variant-numeric:tabular-nums;font-weight:700;font-size:18px;color:var(--fids)}
+#dash{position:fixed;top:74px;right:10px;width:290px;max-height:calc(100% - 160px);display:flex;flex-direction:column;overflow:hidden}
+#dash .hd{display:flex;align-items:center;justify-content:space-between;padding:8px 10px 0 12px}
+#dash .hd b{font-size:14px}
+.tabs{display:flex;gap:4px;padding:8px 10px}
+.tabs button,.mini{flex:1;background:rgba(255,255,255,.06);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:7px 4px;font:500 13px "Noto Sans TC",sans-serif;cursor:pointer;min-height:36px}
+.tabs button.on{background:var(--fids);color:#14110a;border-color:var(--fids)}
+.pane{display:none;padding:0 12px 12px;overflow:auto}
+.pane.on{display:block}
+#radar,#wx{width:100%;aspect-ratio:1;display:block;border-radius:50%;background:#04140e}
+#wx{background:#0c1a26}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{color:var(--dim);font-weight:500;text-align:left;padding:4px 3px;border-bottom:1px solid var(--line)}
+td{padding:5px 3px;border-bottom:1px solid rgba(255,255,255,.06);white-space:nowrap}
+td.n{color:var(--fids);font-weight:700}
+.st-ok{color:var(--ok)}.st-bad{color:var(--bad)}.st-board{color:var(--cyan)}.st-dim{color:var(--dim)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:13px;margin-top:10px}
+.kv dt{color:var(--dim)}.kv dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:500}
+.bar{margin:9px 0}.bar .l{display:flex;justify-content:space-between;font-size:13px}
+.bar .t{height:8px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:4px}
+.bar .t i{display:block;height:100%;background:var(--ok);border-radius:4px;transition:width .6s}
+.big{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+.big div{background:rgba(255,255,255,.05);border-radius:10px;padding:8px}
+.big b{display:block;font-size:22px;color:var(--fids);font-variant-numeric:tabular-nums;line-height:1.1}
+.big span{font-size:12px;color:var(--dim)}
+#card{position:fixed;left:10px;bottom:76px;width:310px;padding:12px 14px}
+#card[hidden]{display:none}
+#card h3{margin:0;font-size:17px;line-height:1.25}
+#card .sub{color:var(--dim);font-size:13px;margin-top:2px}
+#card .q{margin-top:8px;color:var(--fids);font-size:14px}
+#card .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#card .x{position:absolute;top:6px;right:8px;background:none;border:0;color:var(--dim);font-size:22px;cursor:pointer;width:36px;height:36px}
+.mini{flex:none;padding:7px 12px}
+#bar{position:fixed;left:10px;right:10px;bottom:10px;display:flex;gap:6px;padding:7px;overflow-x:auto;scrollbar-width:none}
+#bar::-webkit-scrollbar{display:none}
+#bar button{flex:none;background:rgba(255,255,255,.07);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 13px;font:500 14px "Noto Sans TC",sans-serif;cursor:pointer;min-height:44px;white-space:nowrap}
+#bar button.on{background:var(--fids);color:#14110a;border-color:var(--fids)}
+#bar button:focus-visible,.tabs button:focus-visible,.mini:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+#bar .sep{flex:none;width:1px;background:var(--line);margin:4px 2px}
+#bubble{position:fixed;pointer-events:none;transform:translate(-50%,-100%);background:#fff;color:#1b232b;padding:7px 11px;border-radius:12px;font-size:14px;max-width:220px;box-shadow:0 6px 18px rgba(0,0,0,.3);display:none}
+#bubble:after{content:"";position:absolute;left:50%;bottom:-7px;margin-left:-7px;border:7px solid transparent;border-bottom:0;border-top-color:#fff}
+#toast{position:fixed;left:50%;top:76px;transform:translateX(-50%);padding:8px 16px;font-size:14px;display:none;white-space:nowrap}
+#start{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 30%,rgba(20,40,60,.7),rgba(5,10,16,.94));z-index:9;padding:16px}
+#start .box{max-width:520px;padding:26px 24px;text-align:center}
+#start h1{margin:0 0 6px;font-size:clamp(28px,6vw,44px);line-height:1.08;font-weight:900;text-wrap:balance}
+#start h1 em{font-style:normal;color:var(--fids)}
+#start p{color:var(--dim);margin:6px 0}
+#start .how{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0;text-align:left;font-size:14px}
+#start .how div{background:rgba(255,255,255,.05);border-radius:10px;padding:10px 12px}
+#start .how b{display:block;color:var(--ink);margin-bottom:2px}
+#start button{font:700 16px "Noto Sans TC",sans-serif;border-radius:12px;padding:12px 22px;cursor:pointer;min-height:48px;border:0;margin:4px}
+#go{background:var(--fids);color:#14110a}#goMute{background:rgba(255,255,255,.1);color:var(--ink)}
+#load{color:var(--dim);font-size:13px;margin-top:10px}
+.en{color:var(--cyan);font-size:13px;margin-top:1px}
+.ctl{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.ctl .mini{width:100%;min-height:44px;white-space:normal;line-height:1.25}
+.tabs button{padding:7px 2px}
+#misList{list-style:none;padding:0;margin:8px 0;counter-reset:m}
+#misList li{counter-increment:m;display:grid;grid-template-columns:26px 1fr;gap:0 8px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.06);color:var(--dim)}
+#misList li:before{content:counter(m);grid-row:span 2;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.08);font-weight:700;font-size:13px;color:var(--ink)}
+#misList li b{font-weight:500;color:var(--ink)}#misList li span{font-size:12px}
+#misList li.now:before{background:var(--fids);color:#14110a}#misList li.done:before{content:"✓";background:var(--ok);color:#06210f}#misList li.done b{text-decoration:line-through;color:var(--dim)}
+.atc{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}.atch{display:flex;justify-content:space-between;align-items:center;gap:6px}.atch b{font-size:14px}
+#atcLog{list-style:none;padding:0;margin:6px 0 0}#atcLog li{padding:6px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:13px;line-height:1.4}
+#atcLog .who{display:inline-block;background:rgba(255,255,255,.12);border-radius:6px;padding:0 6px;font-weight:700;font-size:12px;margin-right:6px}#atcLog .who.ctl{background:#3ddc84;color:#06210f}
+#atcLog .tm{color:var(--dim);font-size:12px}#atcLog small{color:var(--dim);display:block;font-size:12px}
+#scope{position:fixed;inset:0;pointer-events:none;display:none;z-index:2;background:radial-gradient(circle at 50% 50%,transparent 0 33vmin,rgba(0,0,0,.94) 34vmin)}
+#scope:before,#scope:after{content:"";position:absolute;left:50%;top:50%;background:rgba(255,255,255,.45)}#scope:before{width:44vmin;height:1px;transform:translate(-50%,0)}#scope:after{width:1px;height:44vmin;transform:translate(0,-50%)}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:7}
+.wide{width:100%;min-height:44px}.mbtns{display:grid;grid-template-columns:1fr 1fr;gap:6px}.mbtns .on{background:var(--fids);color:#14110a}
+.trow{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}.trow label{flex:1 1 100%;font-size:13px;color:var(--dim)}.trow b{color:var(--fids);font-size:16px}.trow input{flex:1;accent-color:#ffd24a;min-height:36px}.mis-intro{font-size:13px;color:var(--dim);margin:0}
+.cf{position:fixed;top:-20px;width:9px;height:15px;z-index:8;pointer-events:none;animation:fall 3s linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(900deg)}}
+@media(max-width:760px){
+ #top{padding:6px 10px}#top .brand b{font-size:15px}#top .brand span{display:none}#clock{font-size:15px}
+ #dash{top:62px;width:min(290px,calc(100% - 20px))}
+ #dash.min .tabs,#dash.min .pane{display:none!important}
+ #card{left:10px;right:10px;width:auto;bottom:74px}
+ #toast{top:auto;bottom:84px;white-space:normal;width:max-content;max-width:90%}
+ #start .how{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce){#ticker span{animation-duration:60s}}
+
+/* ====================================================================
+   v5 增補：RWD、安全區、語音設定、導覽字幕、PWA 狀態
+   ==================================================================== */
+:root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);--barH:58px}
+html,body{height:100%;height:100dvh;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+#top{top:calc(10px + var(--sat));left:calc(10px + var(--sal));right:calc(10px + var(--sar))}
+#dash{top:calc(74px + var(--sat));right:calc(10px + var(--sar));max-height:calc(100dvh - 160px - var(--sat) - var(--sab))}
+#bar{left:calc(10px + var(--sal));right:calc(10px + var(--sar));bottom:calc(10px + var(--sab))}
+#card{left:calc(10px + var(--sal));bottom:calc(76px + var(--sab));max-height:calc(100dvh - 180px - var(--sat) - var(--sab));overflow:auto}
+#start{padding:calc(16px + var(--sat)) 16px calc(16px + var(--sab));overflow:auto}
+#start .box{max-height:100%;overflow:auto}
+#start .vrow{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;font-size:13px;color:var(--dim)}
+#start .vrow button{font:500 14px "Noto Sans TC",sans-serif;min-height:40px;padding:8px 14px;background:rgba(255,255,255,.08);color:var(--ink);border:1px solid var(--line)}
+#bar button.accent{background:rgba(95,211,255,.16);border-color:rgba(95,211,255,.5)}
+#bar button[hidden]{display:none}
+
+/* 說話中指示 */
+#spk{flex:none;display:none;align-items:flex-end;gap:2px;height:18px;padding:0 2px;pointer-events:auto;cursor:pointer;background:none;border:0}
+#spk.on{display:flex}
+#spk i{display:block;width:3px;background:var(--cyan);border-radius:2px;animation:eq .9s ease-in-out infinite}
+#spk i:nth-child(2){animation-delay:.15s}#spk i:nth-child(3){animation-delay:.3s}#spk i:nth-child(4){animation-delay:.45s}
+@keyframes eq{0%,100%{height:4px}50%{height:18px}}
+#net{flex:none;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--bad);color:#1b0b07;font-weight:700;display:none}
+#net.on{display:inline-block}
+
+/* 導覽字幕 */
+#caption{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--barH) + 22px + var(--sab));width:min(760px,calc(100% - 24px));padding:10px 16px;font-size:16px;line-height:1.55;text-align:center;display:none;z-index:3}
+#caption.on{display:block}
+#caption b{color:var(--fids);margin-right:6px}
+#caption .ctl2{display:flex;justify-content:center;gap:6px;margin-top:8px}
+
+/* 語音設定對話框 */
+dialog.glass{color:var(--ink);padding:0;width:min(520px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto}
+dialog::backdrop{background:rgba(3,7,12,.6);backdrop-filter:blur(2px)}
+.dlg{padding:18px 18px 16px}
+.dlg h2{margin:0 0 4px;font-size:19px}
+.dlg p.note{margin:0 0 12px;color:var(--dim);font-size:13px}
+.dlg .f{display:grid;gap:4px;margin:10px 0}
+.dlg label{font-size:13px;color:var(--dim)}
+.dlg input[type=text],.dlg input[type=password],.dlg select{width:100%;min-height:42px;padding:8px 10px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);font:500 15px "Noto Sans TC",sans-serif}
+.dlg select option{background:#0e1318;color:var(--ink)}
+.dlg .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.dlg .seg label{display:flex;align-items:center;justify-content:center;gap:6px;min-height:42px;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.05);color:var(--ink);cursor:pointer;font-size:14px;text-align:center;padding:4px}
+.dlg .seg input{accent-color:#ffd24a}
+.dlg .seg label:has(input:checked){border-color:var(--fids);background:rgba(255,210,74,.14)}
+.dlg .vcards{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dlg .vcards label{display:block;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:rgba(255,255,255,.05);cursor:pointer;color:var(--ink)}
+.dlg .vcards label:has(input:checked){border-color:var(--fids);background:rgba(255,210,74,.14)}
+.dlg .vcards input{accent-color:#ffd24a;margin-right:6px}
+.dlg .vcards small{display:block;color:var(--dim);font-size:12px;margin-top:2px;word-break:break-all}
+.dlg .chk{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink);margin:6px 0}
+.dlg .chk input{width:18px;height:18px;accent-color:#ffd24a}
+.dlg .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.dlg .row .mini{flex:1;min-height:44px}
+.dlg .row .pri{background:var(--fids);color:#14110a;border-color:var(--fids);font-weight:700}
+.dlg .warn{font-size:12px;color:#ffc9bf;background:rgba(255,111,89,.12);border:1px solid rgba(255,111,89,.35);border-radius:10px;padding:8px 10px;margin-top:10px}
+.dlg #vStat{font-size:13px;margin-top:8px;min-height:20px;color:var(--dim)}
+.dlg #vStat.ok{color:var(--ok)}.dlg #vStat.bad{color:var(--bad)}
+.dlg .rate{display:flex;align-items:center;gap:10px}.dlg .rate input{flex:1;accent-color:#ffd24a}.dlg .rate b{color:var(--fids);min-width:48px;text-align:right}
+
+/* 資訊卡朗讀按鈕 */
+#card .say{background:rgba(95,211,255,.16);border-color:rgba(95,211,255,.5)}
+
+/* ---------- 平板 ---------- */
+@media(min-width:761px) and (max-width:1100px){
+ #dash{width:262px}
+ #card{width:290px}
+ #bar button{padding:8px 11px;font-size:13.5px}
+}
+/* ---------- 手機（直式） ---------- */
+@media(max-width:760px){
+ :root{--barH:56px}
+ #top{top:calc(8px + var(--sat))}
+ #ticker{font-size:13px}
+ #dash{top:calc(60px + var(--sat))}
+ #card{left:calc(8px + var(--sal));right:calc(8px + var(--sar));bottom:calc(72px + var(--sab));max-height:42dvh}
+ #bar{left:calc(6px + var(--sal));right:calc(6px + var(--sar));bottom:calc(6px + var(--sab));padding:6px}
+ #bar button{padding:8px 11px;font-size:13.5px}
+ #caption{font-size:14.5px;padding:8px 12px}
+ .dlg .vcards{grid-template-columns:1fr}
+}
+@media(max-width:420px){
+ #top .brand b{font-size:14px}
+ #clock{font-size:13px}
+ #ticker{display:none}
+ #start .how{display:none}
+}
+/* ---------- 手機（橫式／矮螢幕） ---------- */
+@media(max-height:520px) and (orientation:landscape){
+ #top{padding:4px 10px;top:calc(6px + var(--sat))}
+ #top .brand span{display:none}
+ #dash{top:calc(50px + var(--sat));max-height:calc(100dvh - 120px);width:250px}
+ #card{width:300px;right:auto;bottom:calc(64px + var(--sab));max-height:calc(100dvh - 130px)}
+ #bar{padding:5px}#bar button{min-height:40px;padding:6px 10px;font-size:13px}
+ #start .box{padding:14px 18px}#start h1{font-size:26px}#start .how{display:none}
+ #caption{bottom:calc(60px + var(--sab));font-size:14px}
+}
+/* ---------- 大螢幕 ---------- */
+@media(min-width:1700px){
+ html,body{font-size:16px}
+ #dash{width:330px}#card{width:350px}
+}
+@media(prefers-reduced-motion:reduce){#spk i{animation:none;height:10px}.cf{display:none}}
+@media(display-mode:standalone){#bInstall{display:none!important}}
+/* 儀表板收合狀態在任何寬度都有效（旋轉螢幕後不會突然展開） */
+#dash.min .tabs,#dash.min .pane{display:none!important}
+
+/* ---------- v7：駕駛 HUD、搖桿、X 光挑戰 ---------- */
+#driveHud{position:fixed;left:50%;transform:translateX(-50%);top:calc(74px + var(--sat));padding:10px 14px;z-index:3;width:min(520px,calc(100% - 24px));text-align:center}
+#driveHud[hidden],#joy[hidden]{display:none}
+#driveHud .dh{display:flex;justify-content:space-around;gap:10px;flex-wrap:wrap;font-size:15px}
+#driveHud .dh b{color:var(--fids);font-variant-numeric:tabular-nums;font-size:19px}
+#driveHud .dk{font-size:12px;color:var(--dim);margin-top:4px}
+#driveHud .row{display:flex;gap:8px;justify-content:center;margin-top:8px}
+#joy{position:fixed;left:calc(22px + var(--sal));bottom:calc(var(--barH) + 30px + var(--sab));width:130px;height:130px;border-radius:50%;background:rgba(14,19,24,.55);border:2px solid rgba(255,255,255,.25);z-index:4;touch-action:none}
+#joyK{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:var(--fids);box-shadow:0 4px 14px rgba(0,0,0,.4)}
+#xrayDlg{width:min(700px,calc(100% - 16px))}
+#xrC{width:100%;height:auto;display:block;border-radius:10px;background:#f4f1ea;cursor:crosshair;touch-action:manipulation}
+#xrMsg{margin-top:8px;font-size:14px;min-height:40px;color:var(--ink)}
+#xrMsg .bad{color:var(--bad)}#xrMsg .ok{color:var(--ok)}
+@media(max-width:760px){#driveHud{top:calc(58px + var(--sat));padding:8px 10px}#driveHud .dk{display:none}#joy{width:116px;height:116px}}
+@media(max-height:520px) and (orientation:landscape){#driveHud{top:calc(48px + var(--sat));padding:6px 10px}#driveHud .dk{display:none}#joy{bottom:calc(60px + var(--sab));width:104px;height:104px}}
+
+/* ---------- v8：樂園分頁（錢包、代幣、集點卡） ---------- */
+#funBox .wal{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:4px}
+#funBox .wal div{background:rgba(255,255,255,.05);border-radius:10px;padding:7px 6px;text-align:center}
+#funBox .wal b{display:block;font-size:19px;color:var(--fids);font-variant-numeric:tabular-nums;line-height:1.15}
+#funBox .wal span{font-size:12px;color:var(--dim)}
+#funBox h4{margin:12px 0 6px;font-size:13px;color:var(--dim);font-weight:500}
+#funBox .stamps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#funBox .stamps span{display:grid;place-items:center;aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.06);font-size:20px;filter:grayscale(1);opacity:.4}
+#funBox .stamps span.on{filter:none;opacity:1;background:rgba(255,210,74,.18);box-shadow:0 0 0 2px var(--fids) inset}
+#funBox .fb{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#funBox .fb .mini{width:100%;min-height:40px;white-space:normal;line-height:1.2}
+#funBox ul{list-style:none;margin:0;padding:0;font-size:13px}
+#funBox li{padding:5px 0;border-bottom:1px solid rgba(255,255,255,.06);display:flex;justify-content:space-between;gap:6px}
+#funBox li .rd{color:var(--ok);font-weight:700}
+#funBox .pz{font-size:13px;color:var(--ink);line-height:1.6}
+/* 7 個分頁時縮小字距，避免文字直排 */
+.tabs{gap:3px;padding:8px 8px}
+.tabs button{padding:7px 0;font-size:12.5px;white-space:nowrap;letter-spacing:-.02em}
+
+/* ---------- v9：飛行體驗 HUD ---------- */
+#flyHud{position:fixed;left:50%;transform:translateX(-50%);top:calc(74px + var(--sat));padding:10px 14px;z-index:3;width:min(600px,calc(100% - 24px));text-align:center}
+#flyHud[hidden]{display:none}
+#flyHud .dh{display:flex;justify-content:space-around;gap:8px;flex-wrap:wrap;font-size:14px}
+#flyHud .dh b{color:var(--fids);font-variant-numeric:tabular-nums;font-size:18px}
+#flyHud .dk{font-size:12px;color:var(--dim);margin-top:4px}
+#flyHud .row{display:flex;gap:8px;justify-content:center;margin-top:8px}
+@media(max-width:760px){#flyHud{top:calc(58px + var(--sat));padding:8px 10px}#flyHud .dk{display:none}}
+@media(max-height:520px) and (orientation:landscape){#flyHud{top:calc(48px + var(--sat));padding:6px 10px}#flyHud .dk{display:none}}
